@@ -211,6 +211,7 @@ async function init() {
   await listen("tray-event", (event) => {
     switch (event.payload) {
       case "start":
+        invoke("play_alarm");
         startTimer();
         break;
       case "pause":

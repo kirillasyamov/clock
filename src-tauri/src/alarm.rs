@@ -31,13 +31,16 @@ pub fn init() {
                 break;
             }
 
+            // Stop any ongoing playback immediately
+            sink.stop();
+            sink.clear();
+
             let alarm_path = alarm_path();
             let played = if alarm_path.exists() {
                 match File::open(&alarm_path) {
                     Ok(file) => match rodio::Decoder::new(BufReader::new(file)) {
                         Ok(source) => {
                             sink.append(source);
-                            sink.sleep_until_end();
                             true
                         }
                         Err(_) => false,
@@ -50,35 +53,38 @@ pub fn init() {
 
             if !played {
                 sink.append(DingSource::new(1500.0, Duration::from_millis(300)));
-                sink.sleep_until_end();
             }
+
+            // Resume playback (stop() pauses the sink)
+            sink.play();
+
+            // Do NOT block — sink plays in background, next Play interrupts it
         }
     });
-}
-
-fn alarm_path() -> PathBuf {
-    #[cfg(debug_assertions)]
-    {
-        let dev_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("assets")
-            .join("alarm.wav");
-        if dev_path.exists() {
-            return dev_path;
-        }
-    }
-    let mut path = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_else(|| PathBuf::from("."));
-    path.push("assets");
-    path.push("alarm.wav");
-    path
 }
 
 pub fn trigger() {
     if let Some(tx) = ALARM_TX.lock().unwrap().as_ref() {
         tx.send(()).ok();
     }
+}
+
+fn alarm_path() -> PathBuf {
+    // Check source assets first (works in dev and when running from target/)
+    let src_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("assets")
+        .join("sound.mp3");
+    if src_path.exists() {
+        return src_path;
+    }
+    // Fallback: look next to executable (for installed/bundled app)
+    let mut path = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        .unwrap_or_else(|| PathBuf::from("."));
+    path.push("assets");
+    path.push("sound.mp3");
+    path
 }
 
 /// Generates a bell-like "ding" tone — two harmonics with exponential decay.
