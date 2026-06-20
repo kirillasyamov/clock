@@ -1,10 +1,11 @@
-use rodio::{source::SineWave, OutputStream, Sink, Source};
+use rodio::{OutputStream, Sink, Source};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Mutex;
 use std::thread;
+use std::time::Duration;
 
 use std::sync::LazyLock;
 
@@ -48,10 +49,7 @@ pub fn init() {
             };
 
             if !played {
-                let beep_source = SineWave::new(880.0)
-                    .take_duration(std::time::Duration::from_millis(500))
-                    .amplify(0.5);
-                sink.append(beep_source);
+                sink.append(DingSource::new(1500.0, Duration::from_millis(300)));
                 sink.sleep_until_end();
             }
         }
@@ -80,5 +78,64 @@ fn alarm_path() -> PathBuf {
 pub fn trigger() {
     if let Some(tx) = ALARM_TX.lock().unwrap().as_ref() {
         tx.send(()).ok();
+    }
+}
+
+/// Generates a bell-like "ding" tone — two harmonics with exponential decay.
+struct DingSource {
+    freq: f32,
+    sample_rate: u32,
+    num_samples: usize,
+    pos: usize,
+}
+
+impl DingSource {
+    fn new(freq: f32, duration: Duration) -> Self {
+        let sample_rate = 44100;
+        let num_samples = (duration.as_secs_f32() * sample_rate as f32) as usize;
+        DingSource {
+            freq,
+            sample_rate,
+            num_samples,
+            pos: 0,
+        }
+    }
+}
+
+impl Iterator for DingSource {
+    type Item = f32;
+
+    fn next(&mut self) -> Option<f32> {
+        if self.pos >= self.num_samples {
+            return None;
+        }
+        let t = self.pos as f32 / self.sample_rate as f32;
+        // Exponential decay for a bell-like envelope
+        let decay = (-t * 9.0).exp();
+        // Main tone + a harmonic at ~5/3 for metallic richness
+        let sample = (2.0 * std::f32::consts::PI * self.freq * t).sin()
+            + 0.4 * (2.0 * std::f32::consts::PI * self.freq * 1.667 * t).sin();
+        self.pos += 1;
+        Some(sample * decay * 0.4)
+    }
+}
+
+impl Source for DingSource {
+    fn current_frame_len(&self) -> Option<usize> {
+        Some(self.num_samples.saturating_sub(self.pos))
+    }
+
+    fn channels(&self) -> u16 {
+        1
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    fn total_duration(&self) -> Option<Duration> {
+        Some(Duration::from_secs_f32(
+            self.num_samples as f32 / self.sample_rate as f32,
+        ))
     }
 }

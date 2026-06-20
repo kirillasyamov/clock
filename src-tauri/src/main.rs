@@ -5,7 +5,7 @@ mod commands;
 mod settings;
 mod tray;
 
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
 fn main() {
     alarm::init();
@@ -16,6 +16,7 @@ fn main() {
 
             let settings = settings::load();
             let window = app.get_webview_window("timer").unwrap();
+            let _ = window.set_shadow(false);
 
             if settings.window_visible {
                 let _ = window.set_position(tauri::PhysicalPosition::new(
@@ -35,6 +36,39 @@ fn main() {
                 }
             });
 
+            // Handle popup menu events (from clicking on the timer text)
+            app.on_menu_event(|app, event| {
+                match event.id().as_ref() {
+                    "start" => {
+                        let _ = app.emit("tray-event", "start");
+                    }
+                    "pause" => {
+                        let _ = app.emit("tray-event", "pause");
+                    }
+                    "reset" => {
+                        let _ = app.emit("tray-event", "reset");
+                    }
+                    "set-time" => {
+                        let _ = app.emit("tray-event", "set-time");
+                    }
+                    "toggle" => {
+                        if let Some(window) = app.get_webview_window("timer") {
+                            if window.is_visible().unwrap_or(false) {
+                                let _ = window.hide();
+                            } else {
+                                let _ = window.show();
+                                let _ = window.set_focus();
+                            }
+                        }
+                    }
+                    "quit" => {
+                        let _ = app.emit("tray-event", "quit");
+                        std::process::exit(0);
+                    }
+                    _ => {}
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -43,6 +77,7 @@ fn main() {
             commands::load_settings,
             commands::set_tray_icon,
             commands::set_tray_tooltip,
+            commands::show_popup_menu,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

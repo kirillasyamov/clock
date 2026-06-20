@@ -1,5 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { LogicalSize } from "@tauri-apps/api/dpi";
+
+const appWindow = getCurrentWebviewWindow();
 
 let secondsLeft = 1500;
 let initialSeconds = 1500;
@@ -110,7 +114,15 @@ function resetTimer() {
 
 async function setTime() {
   try {
+    // Temporarily enlarge the window so the prompt dialog is fully visible
+    await appWindow.setSize(new LogicalSize(500, 200));
+    await appWindow.center();
+
     const result = window.prompt("Enter time (MM:SS or HH:MM:SS):", formatTime(initialSeconds));
+
+    // Restore window size before processing (in case user cancels)
+    await appWindow.setSize(new LogicalSize(220, 90));
+
     if (result === null) return;
 
     let sec = parseTimeString(result);
@@ -128,6 +140,8 @@ async function setTime() {
     await invoke("save_settings", { settings });
   } catch (e) {
     console.error("setTime error:", e);
+    // Ensure window is restored even on error
+    try { await appWindow.setSize(new LogicalSize(220, 90)); } catch (_) {}
   }
 }
 
@@ -175,6 +189,19 @@ async function init() {
         setTime();
         break;
     }
+  });
+
+  // Left mouse drag moves the window
+  timerEl.addEventListener("mousedown", (e) => {
+    if (e.button === 0) {
+      appWindow.startDragging();
+    }
+  });
+
+  // Right-click opens the same context menu as the tray icon
+  timerEl.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    invoke("show_popup_menu");
   });
 
 }
