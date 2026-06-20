@@ -41,7 +41,7 @@ pub fn set_tray_tooltip(app: AppHandle, text: String) {
 }
 
 #[tauri::command]
-pub fn show_popup_menu(app: AppHandle) -> Result<(), String> {
+pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(), String> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 
     let set_time = MenuItemBuilder::with_id("set-time", "⏱  Set time...")
@@ -56,6 +56,13 @@ pub fn show_popup_menu(app: AppHandle) -> Result<(), String> {
     let reset = MenuItemBuilder::with_id("reset", "↺  Reset")
         .build(&app)
         .map_err(|e| e.to_string())?;
+
+    let is_clock = current_mode.as_deref() == Some("CLOCK");
+    let change_mode_text = if is_clock { "⏱  Timer mode" } else { "🕐  Clock mode" };
+    let change_mode = MenuItemBuilder::with_id("change-mode", change_mode_text)
+        .build(&app)
+        .map_err(|e| e.to_string())?;
+
     let sep1 = PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?;
     let toggle = MenuItemBuilder::with_id("toggle", "👁  Show window")
         .build(&app)
@@ -70,6 +77,7 @@ pub fn show_popup_menu(app: AppHandle) -> Result<(), String> {
         .item(&start)
         .item(&pause)
         .item(&reset)
+        .item(&change_mode)
         .item(&sep1)
         .item(&toggle)
         .item(&sep2)

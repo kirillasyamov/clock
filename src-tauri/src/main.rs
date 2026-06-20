@@ -48,6 +48,9 @@ fn main() {
                     "reset" => {
                         let _ = app.emit("tray-event", "reset");
                     }
+                    "change-mode" => {
+                        let _ = app.emit("tray-event", "change-mode");
+                    }
                     "set-time" => {
                         let _ = app.emit("tray-event", "set-time");
                     }

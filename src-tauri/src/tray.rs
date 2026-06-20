@@ -9,6 +9,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> Result<(), tauri::Error> {
     let pause = MenuItemBuilder::with_id("pause", "⏸  Pause").build(app)?;
     let reset = MenuItemBuilder::with_id("reset", "↺  Reset").build(app)?;
     let set_time = MenuItemBuilder::with_id("set-time", "⏱  Set time...").build(app)?;
+    let change_mode = MenuItemBuilder::with_id("change-mode", "🕐  Clock mode").build(app)?;
     let separator1 = tauri::menu::PredefinedMenuItem::separator(app)?;
     let toggle = MenuItemBuilder::with_id("toggle", "👁  Show window").build(app)?;
     let separator2 = tauri::menu::PredefinedMenuItem::separator(app)?;
@@ -19,6 +20,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> Result<(), tauri::Error> {
         .item(&start)
         .item(&pause)
         .item(&reset)
+        .item(&change_mode)
         .item(&separator1)
         .item(&toggle)
         .item(&separator2)

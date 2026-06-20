@@ -9,8 +9,14 @@ let secondsLeft = 1500;
 let initialSeconds = 1500;
 let timerId = null;
 let state = "IDLE";
+let mode = "TIMER"; // "TIMER" or "CLOCK"
+let clockTimerId = null;
 
 const timerEl = document.getElementById("timer");
+
+function pad(n) {
+  return String(n).padStart(2, "0");
+}
 
 function formatTime(sec) {
   if (sec <= 0) return "00:00";
@@ -23,12 +29,38 @@ function formatTime(sec) {
   return `${pad(m)}:${pad(s)}`;
 }
 
-function pad(n) {
-  return String(n).padStart(2, "0");
+function formatClockTime() {
+  const now = new Date();
+  let hours = now.getHours();
+  const minutes = now.getMinutes();
+  const seconds = now.getSeconds();
+  hours = hours % 12;
+  if (hours === 0) hours = 12;
+  return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
 function updateDisplay() {
-  timerEl.textContent = formatTime(secondsLeft);
+  timerEl.textContent = mode === "CLOCK" ? formatClockTime() : formatTime(secondsLeft);
+}
+
+function toggleMode() {
+  if (mode === "TIMER") {
+    mode = "CLOCK";
+    timerEl.classList.add("clock");
+    if (state === "RUNNING") {
+      pauseTimer();
+    }
+    clockTimerId = setInterval(updateDisplay, 1000);
+  } else {
+    mode = "TIMER";
+    timerEl.classList.remove("clock");
+    if (clockTimerId) {
+      clearInterval(clockTimerId);
+      clockTimerId = null;
+    }
+  }
+  updateDisplay();
+  updateTooltip();
 }
 
 function setState(newState) {
@@ -59,7 +91,9 @@ function setState(newState) {
 
 function updateTooltip() {
   let text = "TrayTimer";
-  if (state === "RUNNING") {
+  if (mode === "CLOCK") {
+    text += ` — 🕐 ${formatClockTime()}`;
+  } else if (state === "RUNNING") {
     text += ` — ${formatTime(secondsLeft)}`;
   } else if (state === "PAUSED") {
     text += ` — ⏸ ${formatTime(secondsLeft)}`;
@@ -188,6 +222,9 @@ async function init() {
       case "set-time":
         setTime();
         break;
+      case "change-mode":
+        toggleMode();
+        break;
     }
   });
 
@@ -201,7 +238,7 @@ async function init() {
   // Right-click opens the same context menu as the tray icon
   timerEl.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    invoke("show_popup_menu");
+    invoke("show_popup_menu", { currentMode: mode });
   });
 
 }

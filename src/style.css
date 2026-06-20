@@ -4,8 +4,8 @@
 }
 
 @font-face {
-  font-family: 'SPORERegular';
-  src: url('SPORERegular-Regular.ttf') format('truetype');
+  font-family: 'LEMON MILK Bold';
+  src: url('LEMON MILK Bold.otf') format('opentype');
 }
 
 * {
@@ -29,7 +29,7 @@ body {
 }
 
 #timer {
-  font-family: 'SPORERegular', 'Digital-7', 'Courier New', monospace;
+  font-family: 'LEMON MILK Bold', 'Digital-7', 'Courier New', monospace;
   font-size: 52px;
   font-weight: bold;
   color: #ffffff;
@@ -38,6 +38,19 @@ body {
     0 1px 2px rgba(0, 0, 0, 0.85),
     0 3px 10px rgba(0, 0, 0, 0.4);
   transition: color 0.3s ease;
+}
+
+#timer.clock {
+  font-size: 42px;
+  letter-spacing: 2px;
+  color: #ffffff;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.85),
+    0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+#timer.clock.paused {
+  animation: none;
 }
 
 #timer.done {
