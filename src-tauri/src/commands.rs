@@ -41,8 +41,27 @@ pub fn set_tray_tooltip(app: AppHandle, text: String) {
 }
 
 #[tauri::command]
+pub fn set_mode(mode: String) {
+    crate::tray::set_current_mode(mode);
+}
+
+#[tauri::command]
 pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(), String> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
+
+    let mode_text = match current_mode.as_deref() {
+        Some("CLOCK") => "Mode: Clock",
+        Some("POMODORO") => "Mode: Pomodoro",
+        _ => "Mode: Timer",
+    };
+    let mode_label = MenuItemBuilder::with_id("mode-label", mode_text)
+        .build(&app)
+        .map_err(|e| e.to_string())?;
+    mode_label.set_enabled(false).map_err(|e| e.to_string())?;
+
+    let switch_mode = MenuItemBuilder::with_id("switch-mode", "↻  Switch Mode")
+        .build(&app)
+        .map_err(|e| e.to_string())?;
 
     let set_time = MenuItemBuilder::with_id("set-time", "⏱  Set time...")
         .build(&app)
@@ -57,14 +76,12 @@ pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(
         .build(&app)
         .map_err(|e| e.to_string())?;
 
-    let is_clock = current_mode.as_deref() == Some("CLOCK");
-    let change_mode_text = if is_clock { "⏱  Timer mode" } else { "🕐  Clock mode" };
-    let change_mode = MenuItemBuilder::with_id("change-mode", change_mode_text)
-        .build(&app)
-        .map_err(|e| e.to_string())?;
-
     let sep1 = PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?;
-    let toggle = MenuItemBuilder::with_id("toggle", "👁  Show window")
+    let is_visible = app.get_webview_window("timer")
+        .and_then(|w| w.is_visible().ok())
+        .unwrap_or(false);
+    let toggle_text = if is_visible { "👁  Hide window" } else { "👁  Show window" };
+    let toggle = MenuItemBuilder::with_id("toggle", toggle_text)
         .build(&app)
         .map_err(|e| e.to_string())?;
     let sep2 = PredefinedMenuItem::separator(&app).map_err(|e| e.to_string())?;
@@ -73,11 +90,12 @@ pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(
         .map_err(|e| e.to_string())?;
 
     let menu = MenuBuilder::new(&app)
+        .item(&mode_label)
+        .item(&switch_mode)
         .item(&set_time)
         .item(&start)
         .item(&pause)
         .item(&reset)
-        .item(&change_mode)
         .item(&sep1)
         .item(&toggle)
         .item(&sep2)

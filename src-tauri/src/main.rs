@@ -48,20 +48,22 @@ fn main() {
                     "reset" => {
                         let _ = app.emit("tray-event", "reset");
                     }
-                    "change-mode" => {
-                        let _ = app.emit("tray-event", "change-mode");
+                    "switch-mode" => {
+                        let _ = app.emit("tray-event", "switch-mode");
                     }
                     "set-time" => {
                         let _ = app.emit("tray-event", "set-time");
                     }
                     "toggle" => {
                         if let Some(window) = app.get_webview_window("timer") {
-                            if window.is_visible().unwrap_or(false) {
+                            let visible = window.is_visible().unwrap_or(false);
+                            if visible {
                                 let _ = window.hide();
                             } else {
                                 let _ = window.show();
                                 let _ = window.set_focus();
                             }
+                            let _ = crate::tray::update_toggle_menu(app);
                         }
                     }
                     "quit" => {
@@ -80,6 +82,7 @@ fn main() {
             commands::load_settings,
             commands::set_tray_icon,
             commands::set_tray_tooltip,
+            commands::set_mode,
             commands::show_popup_menu,
         ])
         .run(tauri::generate_context!())

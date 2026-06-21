@@ -9,8 +9,11 @@ let secondsLeft = 1500;
 let initialSeconds = 1500;
 let timerId = null;
 let state = "IDLE";
-let mode = "TIMER"; // "TIMER" or "CLOCK"
+let mode = "TIMER"; // "TIMER" or "CLOCK" or "POMODORO"
 let clockTimerId = null;
+
+const POMODORO_BREAK_SECONDS = 300;
+let pomodoroPhase = "work"; // "work" | "break"
 
 const timerEl = document.getElementById("timer");
 
@@ -31,11 +34,9 @@ function formatTime(sec) {
 
 function formatClockTime() {
   const now = new Date();
-  let hours = now.getHours();
+  const hours = now.getHours();
   const minutes = now.getMinutes();
   const seconds = now.getSeconds();
-  hours = hours % 12;
-  if (hours === 0) hours = 12;
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
@@ -43,22 +44,30 @@ function updateDisplay() {
   timerEl.textContent = mode === "CLOCK" ? formatClockTime() : formatTime(secondsLeft);
 }
 
-function toggleMode() {
+function switchMode() {
+  // Pause and reset on any mode change
+  if (state === "RUNNING") pauseTimer();
+  if (clockTimerId) { clearInterval(clockTimerId); clockTimerId = null; }
+
   if (mode === "TIMER") {
     mode = "CLOCK";
+    timerEl.classList.remove("pomodoro-break");
     timerEl.classList.add("clock");
-    if (state === "RUNNING") {
-      pauseTimer();
-    }
+    secondsLeft = initialSeconds;
     clockTimerId = setInterval(updateDisplay, 1000);
-  } else {
-    mode = "TIMER";
+  } else if (mode === "CLOCK") {
+    mode = "POMODORO";
     timerEl.classList.remove("clock");
-    if (clockTimerId) {
-      clearInterval(clockTimerId);
-      clockTimerId = null;
-    }
+    pomodoroPhase = "break";
+    timerEl.classList.add("pomodoro-break");
+    secondsLeft = POMODORO_BREAK_SECONDS;
+  } else { // POMODORO → TIMER
+    mode = "TIMER";
+    timerEl.classList.remove("clock", "pomodoro-break");
+    pomodoroPhase = "work";
+    secondsLeft = initialSeconds;
   }
+  invoke("set_mode", { mode });
   updateDisplay();
   updateTooltip();
 }
@@ -91,9 +100,23 @@ function setState(newState) {
 
 function updateTooltip() {
   let text = "TrayTimer";
+
   if (mode === "CLOCK") {
     text += ` — 🕐 ${formatClockTime()}`;
-  } else if (state === "RUNNING") {
+    invoke("set_tray_tooltip", { text });
+    return;
+  }
+
+  if (mode === "POMODORO") {
+    const phaseEmoji = pomodoroPhase === "work" ? "🍅" : "☕";
+    const pauseMark = state === "PAUSED" ? " ⏸" : "";
+    text += ` — ${phaseEmoji} ${formatTime(secondsLeft)}${pauseMark}`;
+    invoke("set_tray_tooltip", { text });
+    return;
+  }
+
+  // Normal TIMER mode
+  if (state === "RUNNING") {
     text += ` — ${formatTime(secondsLeft)}`;
   } else if (state === "PAUSED") {
     text += ` — ⏸ ${formatTime(secondsLeft)}`;
@@ -105,6 +128,27 @@ function updateTooltip() {
 
 function tick() {
   if (secondsLeft <= 0) {
+    if (mode === "POMODORO") {
+      if (pomodoroPhase === "work") {
+        // Switch to break
+        pomodoroPhase = "break";
+        secondsLeft = POMODORO_BREAK_SECONDS;
+        timerEl.classList.add("pomodoro-break");
+        updateDisplay();
+        updateTooltip();
+        invoke("play_alarm");
+      } else {
+        // Switch to work
+        pomodoroPhase = "work";
+        secondsLeft = initialSeconds;
+        timerEl.classList.remove("pomodoro-break");
+        updateDisplay();
+        updateTooltip();
+        invoke("play_alarm");
+      }
+      return;
+    }
+    // Normal timer done
     clearInterval(timerId);
     timerId = null;
     setState("DONE");
@@ -140,10 +184,18 @@ function resetTimer() {
     clearInterval(timerId);
     timerId = null;
   }
-  secondsLeft = initialSeconds;
+  if (mode === "POMODORO") {
+    secondsLeft = POMODORO_BREAK_SECONDS;
+    pomodoroPhase = "break";
+    timerEl.classList.add("pomodoro-break");
+  } else {
+    secondsLeft = initialSeconds;
+    pomodoroPhase = "work";
+    timerEl.classList.remove("pomodoro-break");
+  }
   updateDisplay();
   setState("IDLE");
-  invoke("set_tray_tooltip", { text: "TrayTimer" });
+  updateTooltip();
 }
 
 async function setTime() {
@@ -207,6 +259,7 @@ async function init() {
   } catch (e) {
     console.error("load settings error:", e);
   }
+  invoke("set_mode", { mode });
 
   await listen("tray-event", (event) => {
     switch (event.payload) {
@@ -223,8 +276,8 @@ async function init() {
       case "set-time":
         setTime();
         break;
-      case "change-mode":
-        toggleMode();
+      case "switch-mode":
+        switchMode();
         break;
     }
   });
