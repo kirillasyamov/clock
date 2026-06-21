@@ -1,6 +1,6 @@
 {
   "productName": "TrayTimer",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "identifier": "com.tray-timer.app",
   "build": {
     "frontendDist": "../dist",
