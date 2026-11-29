@@ -6,10 +6,17 @@ use tauri::{
 };
 
 static CURRENT_MODE: Mutex<String> = Mutex::new(String::new());
+static CURRENT_COLOR: Mutex<String> = Mutex::new(String::new());
 
 pub fn set_current_mode(mode: String) {
     if let Ok(mut m) = CURRENT_MODE.lock() {
         *m = mode;
+    }
+}
+
+pub fn set_current_color(color: String) {
+    if let Ok(mut c) = CURRENT_COLOR.lock() {
+        *c = color;
     }
 }
 
@@ -34,6 +41,14 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, window_visible: bool) -> Result<Me
     let start = MenuItemBuilder::with_id("start", "▶  Start").build(app)?;
     let pause = MenuItemBuilder::with_id("pause", "⏸  Pause").build(app)?;
     let reset = MenuItemBuilder::with_id("reset", "↺  Reset").build(app)?;
+    let color_text = {
+        let color = CURRENT_COLOR.lock().unwrap_or_else(|e| e.into_inner());
+        match color.as_str() {
+            "AUTO" => "🎨 Color: Auto",
+            _ => "🎨 Color: State",
+        }
+    };
+    let toggle_color = MenuItemBuilder::with_id("toggle-color", color_text).build(app)?;
     let set_time = MenuItemBuilder::with_id("set-time", "⏱  Set time...").build(app)?;
     let separator1 = tauri::menu::PredefinedMenuItem::separator(app)?;
     let toggle = MenuItemBuilder::with_id("toggle", toggle_text).build(app)?;
@@ -43,6 +58,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, window_visible: bool) -> Result<Me
     MenuBuilder::new(app)
         .item(&mode_label)
         .item(&switch_mode)
+        .item(&toggle_color)
         .item(&set_time)
         .item(&start)
         .item(&pause)

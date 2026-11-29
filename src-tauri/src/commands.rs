@@ -47,7 +47,17 @@ pub fn set_mode(app: AppHandle, mode: String) {
 }
 
 #[tauri::command]
-pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(), String> {
+pub fn set_color_mode(app: AppHandle, color: String) {
+    crate::tray::set_current_color(color);
+    let _ = crate::tray::update_toggle_menu(&app);
+}
+
+#[tauri::command]
+pub fn show_popup_menu(
+    app: AppHandle,
+    current_mode: Option<String>,
+    color_mode: Option<String>,
+) -> Result<(), String> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem};
 
     let mode_text = match current_mode.as_deref() {
@@ -61,6 +71,14 @@ pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(
     mode_label.set_enabled(false).map_err(|e| e.to_string())?;
 
     let switch_mode = MenuItemBuilder::with_id("switch-mode", "↻  Switch Mode")
+        .build(&app)
+        .map_err(|e| e.to_string())?;
+
+    let color_text = match color_mode.as_deref() {
+        Some("AUTO") => "🎨  Color: Auto",
+        _ => "🎨  Color: State",
+    };
+    let toggle_color = MenuItemBuilder::with_id("toggle-color", color_text)
         .build(&app)
         .map_err(|e| e.to_string())?;
 
@@ -93,6 +111,7 @@ pub fn show_popup_menu(app: AppHandle, current_mode: Option<String>) -> Result<(
     let menu = MenuBuilder::new(&app)
         .item(&mode_label)
         .item(&switch_mode)
+        .item(&toggle_color)
         .item(&set_time)
         .item(&start)
         .item(&pause)

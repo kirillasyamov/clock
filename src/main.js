@@ -10,7 +10,10 @@ let initialSeconds = 1500;
 let timerId = null;
 let state = "IDLE";
 let mode = "TIMER"; // "TIMER" or "CLOCK" or "POMODORO"
+let colorMode = "STATE"; // "STATE" or "AUTO" (auto-contrast)
 let clockTimerId = null;
+let colorTimerId = null;
+let colorSpans = [];
 
 const POMODORO_BREAK_SECONDS = 300;
 let pomodoroPhase = "work"; // "work" | "break"
@@ -83,8 +86,78 @@ async function updateWindowSize() {
   } catch (_) {}
 }
 
+function currentText() {
+  return mode === "CLOCK" ? formatClockTime() : formatTime(secondsLeft);
+}
+
+function renderText() {
+  const text = currentText();
+  if (colorMode !== "AUTO") {
+    timerEl.textContent = text;
+    colorSpans = [];
+    return;
+  }
+  // One span per character so each glyph can get its own contrast color —
+  // this also handles widgets sitting half on light / half on dark areas.
+  const chars = [...text];
+  if (colorSpans.length === chars.length) {
+    chars.forEach((c, i) => (colorSpans[i].textContent = c));
+    return;
+  }
+  timerEl.textContent = "";
+  colorSpans = [];
+  for (const ch of chars) {
+    const s = document.createElement("span");
+    s.textContent = ch;
+    timerEl.appendChild(s);
+    colorSpans.push(s);
+  }
+}
+
+async function sampleColors() {
+  if (!colorSpans.length || document.visibilityState === "hidden") return;
+  const points = colorSpans.map((s) => {
+    const r = s.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  });
+  try {
+    const colors = await invoke("sample_colors", { points });
+    colorSpans.forEach((s, i) => {
+      const c = colors[i];
+      if (c) {
+        s.style.color = `rgb(${c[0]},${c[1]},${c[2]})`;
+      }
+    });
+  } catch (_) {}
+}
+
+function applyColorMode() {
+  if (colorTimerId) {
+    clearInterval(colorTimerId);
+    colorTimerId = null;
+  }
+  colorSpans = [];
+  renderText();
+  updateClickArea();
+  if (colorMode === "AUTO") {
+    sampleColors();
+    colorTimerId = setInterval(sampleColors, 700);
+  }
+}
+
+async function toggleColorMode() {
+  colorMode = colorMode === "AUTO" ? "STATE" : "AUTO";
+  invoke("set_color_mode", { color: colorMode });
+  applyColorMode();
+  try {
+    const settings = await invoke("load_settings");
+    settings.color_mode = colorMode;
+    await invoke("save_settings", { settings });
+  } catch (_) {}
+}
+
 function updateDisplay() {
-  timerEl.textContent = mode === "CLOCK" ? formatClockTime() : formatTime(secondsLeft);
+  renderText();
   updateClickArea();
 }
 
@@ -296,6 +369,10 @@ function parseTimeString(str) {
 async function init() {
   try {
     const settings = await invoke("load_settings");
+    if (settings.color_mode === "AUTO") {
+      colorMode = "AUTO";
+      invoke("set_color_mode", { color: colorMode });
+    }
     if (settings.last_time_seconds > 0) {
       initialSeconds = settings.last_time_seconds;
       secondsLeft = settings.last_time_seconds;
@@ -324,6 +401,9 @@ async function init() {
       case "switch-mode":
         switchMode();
         break;
+      case "toggle-color":
+        toggleColorMode();
+        break;
     }
   });
 
@@ -337,11 +417,17 @@ async function init() {
   // Right-click opens the same context menu as the tray icon
   timerEl.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    invoke("show_popup_menu", { currentMode: mode });
+    invoke("show_popup_menu", { currentMode: mode, colorMode });
   });
 
   window.addEventListener("resize", updateClickArea);
+  // Re-sample contrast right after the window moves so colors don't lag.
+  appWindow.listen("tauri://move", () => {
+    updateClickArea();
+    sampleColors();
+  });
   await updateWindowSize();
+  applyColorMode();
   updateClickArea();
 
 }

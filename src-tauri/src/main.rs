@@ -3,6 +3,7 @@
 mod alarm;
 mod click_through;
 mod commands;
+mod contrast;
 mod settings;
 mod tray;
 
@@ -53,6 +54,9 @@ fn main() {
                     "switch-mode" => {
                         let _ = app.emit("tray-event", "switch-mode");
                     }
+                    "toggle-color" => {
+                        let _ = app.emit("tray-event", "toggle-color");
+                    }
                     "set-time" => {
                         let _ = app.emit("tray-event", "set-time");
                     }
@@ -85,8 +89,10 @@ fn main() {
             commands::set_tray_icon,
             commands::set_tray_tooltip,
             commands::set_mode,
+            commands::set_color_mode,
             commands::show_popup_menu,
             click_through::set_click_area,
+            contrast::sample_colors,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

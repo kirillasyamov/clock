@@ -22,6 +22,8 @@ pub struct AppSettings {
     pub window_x: i32,
     pub window_y: i32,
     pub window_visible: bool,
+    #[serde(default)]
+    pub color_mode: String,
 }
 
 impl Default for AppSettings {
@@ -31,6 +33,7 @@ impl Default for AppSettings {
             window_x: 100,
             window_y: 100,
             window_visible: true,
+            color_mode: "STATE".to_string(),
         }
     }
 }

@@ -30,6 +30,8 @@ body {
 
 #timer {
   display: inline-block;
+  position: relative;
+  z-index: 1;
   font-family: 'LEMON MILK Bold', 'Digital-7', 'Courier New', monospace;
   font-size: 52px;
   font-weight: bold;
