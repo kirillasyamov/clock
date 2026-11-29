@@ -40,8 +40,52 @@ function formatClockTime() {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+const measureCtx = document.createElement("canvas").getContext("2d");
+let lastClickArea = "";
+let winHeight = 90;
+const WIN_WIDTH = 220;
+const WIN_PAD_Y = 22;
+
+function inkHeight() {
+  const cs = getComputedStyle(timerEl);
+  measureCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const m = measureCtx.measureText(timerEl.textContent || "0");
+  const ink = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+  return ink > 0 ? ink : parseFloat(cs.fontSize);
+}
+
+function updateClickArea() {
+  const r = timerEl.getBoundingClientRect();
+  const pad = 8;
+  // The element's line box is much taller than the visible glyphs (large
+  // font leading), so measure the real ink height and center it vertically.
+  const hotH = inkHeight() + pad * 2;
+  const hotY = r.top + r.height / 2 - hotH / 2;
+  const key = `${r.left | 0},${hotY | 0},${r.width | 0},${hotH | 0}`;
+  if (key === lastClickArea) return;
+  lastClickArea = key;
+  invoke("set_click_area", {
+    x: r.left - pad,
+    y: hotY,
+    width: r.width + pad * 2,
+    height: hotH,
+  }).catch(() => {});
+}
+
+// Shrink the window height to fit the visible glyphs so the widget can sit
+// flush against the top edge of the screen without a dead strip above it.
+async function updateWindowSize() {
+  const h = Math.ceil(inkHeight() + WIN_PAD_Y);
+  if (h === winHeight) return;
+  winHeight = h;
+  try {
+    await appWindow.setSize(new LogicalSize(WIN_WIDTH, h));
+  } catch (_) {}
+}
+
 function updateDisplay() {
   timerEl.textContent = mode === "CLOCK" ? formatClockTime() : formatTime(secondsLeft);
+  updateClickArea();
 }
 
 function switchMode() {
@@ -69,6 +113,7 @@ function switchMode() {
   }
   invoke("set_mode", { mode });
   updateDisplay();
+  updateWindowSize();
   updateTooltip();
 }
 
@@ -207,7 +252,7 @@ async function setTime() {
     const result = window.prompt("Enter time (MM:SS or HH:MM:SS):", formatTime(initialSeconds));
 
     // Restore window size before processing (in case user cancels)
-    await appWindow.setSize(new LogicalSize(220, 90));
+    await appWindow.setSize(new LogicalSize(WIN_WIDTH, winHeight));
 
     if (result === null) return;
 
@@ -227,7 +272,7 @@ async function setTime() {
   } catch (e) {
     console.error("setTime error:", e);
     // Ensure window is restored even on error
-    try { await appWindow.setSize(new LogicalSize(220, 90)); } catch (_) {}
+    try { await appWindow.setSize(new LogicalSize(WIN_WIDTH, winHeight)); } catch (_) {}
   }
 }
 
@@ -294,6 +339,10 @@ async function init() {
     e.preventDefault();
     invoke("show_popup_menu", { currentMode: mode });
   });
+
+  window.addEventListener("resize", updateClickArea);
+  await updateWindowSize();
+  updateClickArea();
 
 }
 

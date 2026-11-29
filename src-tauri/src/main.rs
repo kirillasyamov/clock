@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod alarm;
+mod click_through;
 mod commands;
 mod settings;
 mod tray;
@@ -17,6 +18,7 @@ fn main() {
             let settings = settings::load();
             let window = app.get_webview_window("timer").unwrap();
             let _ = window.set_shadow(false);
+            click_through::spawn_click_through(window.clone());
 
             if settings.window_visible {
                 let _ = window.set_position(tauri::PhysicalPosition::new(
@@ -84,6 +86,7 @@ fn main() {
             commands::set_tray_tooltip,
             commands::set_mode,
             commands::show_popup_menu,
+            click_through::set_click_area,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

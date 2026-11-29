@@ -41,8 +41,9 @@ pub fn set_tray_tooltip(app: AppHandle, text: String) {
 }
 
 #[tauri::command]
-pub fn set_mode(mode: String) {
+pub fn set_mode(app: AppHandle, mode: String) {
     crate::tray::set_current_mode(mode);
+    let _ = crate::tray::update_toggle_menu(&app);
 }
 
 #[tauri::command]
