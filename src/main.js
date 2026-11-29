@@ -125,7 +125,18 @@ async function sampleColors() {
     colorSpans.forEach((s, i) => {
       const c = colors[i];
       if (c) {
-        s.style.color = `rgb(${c[0]},${c[1]},${c[2]})`;
+        // Blend the inverted color 50% toward white so it reads lighter,
+        // then tint it ~30% toward a soft blue.
+        let r = c[0] + (255 - c[0]) * 0.5;
+        let g = c[1] + (255 - c[1]) * 0.5;
+        let b = c[2] + (255 - c[2]) * 0.5;
+        const tint = 0.3;
+        const blue = [170, 210, 255];
+        r += (blue[0] - r) * tint;
+        g += (blue[1] - g) * tint;
+        b += (blue[2] - b) * tint;
+        // ~2x brighter: mix the result 50/50 with white.
+        s.style.color = `color-mix(in srgb, rgb(${r | 0},${g | 0},${b | 0}) 50%, white)`;
       }
     });
   } catch (_) {}
